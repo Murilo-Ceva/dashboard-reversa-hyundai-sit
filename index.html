@@ -1115,4 +1115,28 @@ timelineBody=function(r){
 /* V58: fora do Nordeste, coleta antecede CT-e. Nordeste emite CT-e antes da coleta.
    tlDateVal aceita Date nativo para exibir a data real mais recente do processo. */
 </script>
+
+<script id="timelineOccurrenceAndCleanPendingV59">
+/* V59: comunicação ao cliente usa a Ocorrência da coluna U da aba SIT.
+   A aba Pendências fica clean, sem o bloco de avisos/insights abaixo dos cards. */
+pendInsights = function(){ return ''; };
+
+const _timelineBodyOccurrenceV59 = timelineBody;
+timelineBody = function(r){
+  let html = _timelineBodyOccurrenceV59(r);
+  const occurrenceKey = Object.keys(r || {}).find(k => dn(k) === 'OCORRENCIA');
+  const occurrence = clean((r || {})['Ocorrência'] || (r || {})['OCORRÊNCIA'] || (occurrenceKey ? r[occurrenceKey] : ''));
+  const message = valid(occurrence) ? occurrence : 'Sem ocorrência registrada na SIT.';
+  return html.replace(
+    /(<div class="tl-client-note"><small>Comunicação ao cliente<\/small><b>)[\s\S]*?(<\/b><\/div>)/,
+    '$1' + tlSafe(message) + '$2'
+  );
+};
+
+try {
+  if (current === 'geral' || current === 'pendencias') renderAll(true);
+} catch (e) {
+  console.error('Ajuste de ocorrência/tela clean:', e);
+}
+</script>
 </body></html>

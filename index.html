@@ -631,15 +631,13 @@ document.addEventListener('click',e=>{if(current!=='pendencias')return;let inter
 try{if(current==='pendencias')renderAll(true)}catch(e){console.error('Timeline:',e)}
 </script>
 <style>
-.pending-history-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.45fr);gap:16px;margin:16px 0}
+.pending-history-grid{display:grid;grid-template-columns:minmax(0,1fr);margin:16px 0}
 .pending-history-grid .panel{min-width:0}.pending-history-grid .chartbox{height:365px}
 .pending-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .pending-history-badge{font-size:12px;font-weight:800;padding:6px 10px;border-radius:999px;background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green);white-space:nowrap}
 .pending-history-note{font-size:11px;color:var(--muted);font-weight:600}
 @media(max-width:980px){.pending-history-grid{grid-template-columns:1fr}.pending-history-grid .chartbox{height:300px}}
 
-.pending-history-grid{grid-template-columns:minmax(300px,.55fr) minmax(700px,1.85fr)}
-.pending-history-grid .chart-panel:nth-child(2){min-width:700px}
 #pendingHistoryStack{width:100%!important;height:100%!important}
 @media(max-width:980px){.pending-history-grid .chartbox{height:330px}}
 </style>
@@ -668,7 +666,7 @@ function loadPendingHistory(wb){
 }
 function pendingHistoryPanel(){
  const n=pendingHistory.length;
- return `<div class="pending-history-grid"><div class="panel chart-panel"><div class="sectiontitle pending-history-head"><span>↗ Evolução do Total de Pendências</span><span id="pendingHistoryChange" class="pending-history-badge">${n?'Calculando...':'Sem histórico'}</span></div><div class="chartbox"><canvas id="pendingHistoryLine"></canvas></div><div class="pending-history-note">Fonte: aba Pendências • ${n} data${n===1?'':'s'} registrada${n===1?'':'s'}</div></div><div class="panel chart-panel"><div class="sectiontitle">▥ Evolução das Pendências por Classificação</div><div class="chartbox"><canvas id="pendingHistoryStack"></canvas></div><div class="pending-history-note">Total no topo e quantidade por classificação dentro de cada coluna.</div></div></div>`;
+ return `<div class="pending-history-grid"><div class="panel chart-panel"><div class="sectiontitle pending-history-head"><span>▥ Evolução das Pendências por Classificação</span><span id="pendingHistoryChange" class="pending-history-badge">${n?'Calculando...':'Sem histórico'}</span></div><div class="chartbox"><canvas id="pendingHistoryStack"></canvas></div><div class="pending-history-note">Total no topo e quantidade por classificação dentro de cada coluna.</div></div></div>`;
 }
 const pendingHistoryValues={id:'pendingHistoryValues',afterDatasetsDraw(chart,args,opts){
  const ctx=chart.ctx;ctx.save();ctx.font='700 10px Segoe UI';ctx.textAlign='center';
@@ -678,14 +676,13 @@ const pendingHistoryValues={id:'pendingHistoryValues',afterDatasetsDraw(chart,ar
 }};
 function drawPendingHistory(){
  if(current!=='pendencias')return;
- const line=document.getElementById('pendingHistoryLine'),stack=document.getElementById('pendingHistoryStack');if(!line||!stack)return;
+ const stack=document.getElementById('pendingHistoryStack');if(!stack)return;
  const labels=pendingHistory.map(r=>fmtDate(r.date).slice(0,5));
  const totals=pendingHistory.map(r=>r.total);
  const first=totals[0]||0,last=totals.at(-1)||0,pct=first?((last-first)/first)*100:0;
- const badge=document.getElementById('pendingHistoryChange');if(badge){const good=pct<0,bad=pct>0;badge.textContent=(good?'↓ ':bad?'↑ ':'→ ')+pct.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';badge.style.color=good?'var(--green)':bad?'var(--red)':'var(--muted)';badge.style.background=good?'color-mix(in srgb,var(--green) 14%,transparent)':bad?'color-mix(in srgb,var(--red) 14%,transparent)':'var(--surface2)'}
- charts.pendingHistoryLine?.destroy();charts.pendingHistoryStack?.destroy();
+ const badge=document.getElementById('pendingHistoryChange');if(badge&&totals.length){const good=pct<0,bad=pct>0;badge.textContent=(good?'↓ ':bad?'↑ ':'→ ')+pct.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';badge.style.color=good?'var(--green)':bad?'var(--red)':'var(--muted)';badge.style.background=good?'color-mix(in srgb,var(--green) 14%,transparent)':bad?'color-mix(in srgb,var(--red) 14%,transparent)':'var(--surface2)'}
+ charts.pendingHistoryStack?.destroy();
  const text=getComputedStyle(document.body).getPropertyValue('--text'),muted=getComputedStyle(document.body).getPropertyValue('--muted');
- charts.pendingHistoryLine=new Chart(line,{type:'line',plugins:[pendingHistoryValues],data:{labels,datasets:[{label:'Total de pendências',data:totals,borderColor:'#123f70',backgroundColor:'#123f70',pointBackgroundColor:'#fff',pointBorderColor:'#123f70',pointBorderWidth:3,pointRadius:4,tension:.25,fill:false}]},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:28,right:12,left:8}},plugins:{legend:{display:false}},scales:{x:{ticks:{color:muted},grid:{color:'rgba(148,163,184,.22)'}},y:{beginAtZero:true,suggestedMax:Math.max(...totals,0)*1.18,ticks:{color:muted},grid:{display:false}}}}});
  const sets=[['No Prazo','on','#39a852'],['Atenção','attention','#f4b400'],['Atraso','late','#ef3340'],['Busca e Resgate','rescue','#7693b5'],['Extravio','loss','#123f70']].map(([label,key,color])=>({label,actualData:pendingHistory.map(r=>r[key]),data:pendingHistory.map(r=>r[key]===0?0.0001:r[key]),backgroundColor:color,borderWidth:0,barPercentage:.96,categoryPercentage:.88,maxBarThickness:180,minBarLength:16}));
  charts.pendingHistoryStack=new Chart(stack,{type:'bar',plugins:[pendingHistoryValues],data:{labels,datasets:sets},options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:30,right:18,bottom:8,left:6}},plugins:{pendingHistoryValues:{totals:true},legend:{position:'right',align:'center',reverse:true,fullSize:true,labels:{boxWidth:9,boxHeight:9,padding:10,usePointStyle:true,pointStyle:'circle',color:text,font:{size:10,weight:'700'}}},tooltip:{mode:'index',intersect:false}},scales:{x:{stacked:true,ticks:{color:muted},grid:{display:false}},y:{stacked:true,beginAtZero:true,suggestedMax:Math.max(...totals,0)*1.16,ticks:{color:muted},grid:{color:'rgba(148,163,184,.18)'}}}}});
 }

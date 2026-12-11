@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CEVA Control Tower - Reversa Hyundai</title>
+<!doctype html><html lang="pt-BR"><head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CEVA Control Tower - Reversa Hyundai</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f3f6fb;--panel:#fff;--text:#101828;--muted:#667085;--line:#d7e0ee;--blue:#0758b7;--blue2:#2670dd;--red:#e5252a;--yellow:#f4b400;--green:#20b967;--navy:#063d83;--shadow:0 10px 26px rgba(24,49,83,.08)}
@@ -571,18 +571,28 @@ async function loadWorkbookFile(file){
     const leadTime=(cte&&leadByCte.get(cte))??(nfd&&leadByNfd.get(nfd))??(nf&&leadByNf.get(nf))??base['Lead Time']??base['LEAD TIME']??'';
     const js=norm(row[26]),jsu=upper(js),sa=norm(row[23]);
     const finalDate=loaderDate(row[20]);
+    const specialSla=v=>{const x=upper(v);return /^CANCELAD[OA]$/.test(x)?'CANCELADA':x==='EXTRAVIO'||x==='0X2A'?'EXTRAVIO':''};
+    const specialStatus=x=>x==='CANCELADA'?'Cancelada':'Extravio';
+    const special=specialSla(js)||specialSla(sa);
     let sla='',status='';
-    if(/CONCLU[IÍ]DO\s+FORA\s+DO\s+PRAZO/i.test(jsu)){sla='REALIZADO FORA DO PRAZO';status='Entregue'}
+    if(special){sla=special;status=specialStatus(special)}
+    else if(/CONCLU[IÍ]DO\s+FORA\s+DO\s+PRAZO/i.test(jsu)){sla='REALIZADO FORA DO PRAZO';status='Entregue'}
     else if(/CONCLU[IÍ]DO/i.test(jsu)){sla='REALIZADO NO PRAZO';status='Entregue'}
     else if(/FORA\s+DO\s+PRAZO/i.test(jsu)){sla='PENDENTE FORA DO PRAZO';status='Pendente Fora do Prazo'}
     else if(/NO\s+PRAZO/i.test(jsu)){sla='PENDENTE NO PRAZO';status='Pendente No Prazo'}
-    else {sla=base['SLA Final']||js||'';status=base['Status Final']||'';}
+    else {
+      const sitSpecial=specialSla(base['SLA Final'])||specialSla(base['Status Final']);
+      sla=sitSpecial||base['SLA Final']||js||'';
+      status=sitSpecial?specialStatus(sitSpecial):base['Status Final']||'';
+    }
     const transp=row[3],uf=row[4],cidade=row[5],apoioCidade=APOIO.find(a=>dn(a.UF)===dn(uf)&&dn(a.CIDADE)===dn(cidade));
     if(!status)status=!valid(nfd)?'Pendente NFD':!valid(cte)?'Pendente CT-e':!valid(val(row,'Coleta Efetuada'))?'Pendente coleta':!valid(val(row,'Recebido XD Diadema'))&&!semXD({UF:uf,Cidade:cidade,Transportador:transp})?'Pendente entrega ao XD':'Pendente entrega final';
     return enrich({...base,Processo:row[0],DN:row[1],Remetente:row[2],Transportador:transp,UF:uf,Cidade:cidade,'Pedido TOTVS':val(row,'PEDIDO TOTVS'),'Pedido AUTOWARE':val(row,'PEDIDO AUTOWARE'),'NF Origem':row[8],Tipo:row[9],'Categoria Problema':val(row,'CATEGORIA PROBLEMA'),'Problema Detalhado':val(row,'PROBLEMA DETALHADO'),'Data Recebimento':loaderDate(prefer(base['Data Recebimento'],row[12])),'Data Solicitação':loaderDate(prefer(base['Data Solicitação'],row[12])),'Data NFD':loaderDate(prefer(base['DATA EMISSÃO']??base['Data NFD'],row[13])),NFD:prefer(base.NFD,row[14]),'CT-e':prefer(base['CT-e'],row[15]),'Prev. Coleta':loaderDate(prefer(base['Prev. Coleta'],row[16])),'Data Coleta':loaderDate(prefer(base['Data Coleta'],row[17])),'Chegada Diadema':loaderDate(prefer(base['Chegada Diadema'],row[18])),'Envio Araçariguama':loaderDate(row[19]),'Chegada Hyundai':loaderDate(prefer(base['Chegada Hyundai'],finalDate)),Conferência:loaderDate(row[21]),'NFD Lançada':loaderDate(row[22]),'Status Automático':norm(row[23]),Observação:row[24],'Prev. Chegada Final':loaderDate(prefer(base['Prev. Chegada Final'],row[25])),'SLA Final':sla,'Status Final':status,'Dias sem Atualiz.':row[27],Alerta:row[28],'Lead Time':leadTime,'Região':base['Região']||base['REGIÃO']||apoioCidade?.Região||'','Valor NF':row[30],'Transportador Responsavel':base['Transportador Responsavel']||transp,__fonte:'CONJUNTA'});
   });
   const chk={cnp:data.filter(r=>upper(r['SLA Final'])==='REALIZADO NO PRAZO').length,cfp:data.filter(r=>upper(r['SLA Final'])==='REALIZADO FORA DO PRAZO').length,pnp:data.filter(r=>upper(r['SLA Final'])==='PENDENTE NO PRAZO').length,pfp:data.filter(r=>upper(r['SLA Final'])==='PENDENTE FORA DO PRAZO').length};
-  const totalClassificado=chk.cnp+chk.cfp+chk.pnp+chk.pfp;
+  const cancelados=data.filter(r=>upper(r['SLA Final'])==='CANCELADA').length;
+  const extravios=data.filter(r=>upper(r['SLA Final'])==='EXTRAVIO').length;
+  const totalClassificado=chk.cnp+chk.cfp+chk.pnp+chk.pfp+cancelados+extravios;
     if(totalClassificado!==data.length){
       const naoClassificados=data.length-totalClassificado;
       throw new Error(`Validação do Status SLA: ${naoClassificados} processo(s) sem classificação válida. Classificados: ${totalClassificado} de ${data.length}.`);

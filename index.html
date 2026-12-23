@@ -246,11 +246,21 @@ fileInput.onchange=async e=>{let f=e.target.files[0];if(!f)return;importBtn.text
 let apoioName=wb.SheetNames.find(n=>upper(n)==='APOIO');if(apoioName){let am=XLSX.utils.sheet_to_json(wb.Sheets[apoioName],{header:1,defval:null,raw:true});let ah=am[0].map((v,i)=>norm(v)||`col_${i+1}`);let aa=[];for(let i=1;i<am.length;i++){if(!am[i].some(valid))continue;let o={};ah.forEach((h,j)=>{if(!h.startsWith('col_'))o[h]=h==='Feriado'?excelDate(am[i][j]):am[i][j]});aa.push(o)}APOIO.splice(0,APOIO.length,...aa)}loadExtra(wb,excelDate);selPend={};pageSel={};selGeral=null;openF=null;if(!e.deferRender)buildJourney();importedAt=new Date(f.lastModified||Date.now());let now=latestDate(),cy=String(now.getFullYear()),cm=String(now.getMonth()+1).padStart(2,'0'),monthVal=[...new Set(data.map(r=>r.__month))].find(v=>String(v).startsWith(cm+' -'));selections={__year:new Set([cy]),...(monthVal?{__month:new Set([monthVal])}:{})};search='';globalSearch.value='';current='geral';full=false;lockBtn.textContent='🔒 Visão Cliente';if(!e.deferRender){apply();buildFilters()}if(!window.__autoLoading)alert(`Arquivo reconhecido com sucesso!\n\n${data.length.toLocaleString('pt-BR')} processos carregados\nAba utilizada: ${sn}\nCabeçalho localizado na linha ${headerRow+1}`)}catch(err){console.error(err);if(e.deferRender)throw err;alert('Não foi possível reconhecer o arquivo.\n\nMotivo: '+err.message+'\n\nFormatos aceitos: XLSB, XLS, XLSX e CSV. Para a planilha de reversa, mantenha a aba Base e a coluna Data Solicitação.')}finally{importBtn.textContent='↑ Importar XLSB/CSV/XLS/XLSX';fileInput.value=''}};
 const exportNorm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
   const EXPORT_HIDE=new Set(['Dias sem Atualiz.','Alerta','Status Automático','NFD Lançada','Conferência','Envio Araçariguama','Data NFD','Problema Detalhado','Observação','Categoria Problema','Pedido AUTOWARE','Pedido TOTVS','DN','Processo','Valor NF','Aging Reversa','Ocorrência','Status Final','Lead Time'].map(exportNorm));
+  // O CSV da Visão Cliente segue o cabeçalho histórico, sem depender da ordem da base.
+  const CLIENT_EXPORT_COLS=["Data Recebimento", "Data Solicitação", "Tipo", "NF Origem", "NFD", "DATA EMISSÃO", "Volume", "CT-e", "Data Emissão", "Remetente", "Cidade", "UF", "Prev. Coleta", "Data Coleta", "SLA Coleta", "Chegada Diadema", "Prev. Chegada Final", "Chegada Hyundai", "SLA Final", "Ocorrência", "Aging Reversa", "Status Final", "Lead Time", "Valor NF", "Processo", "DN", "Pedido TOTVS", "Pedido AUTOWARE", "Categoria Problema", "Problema Detalhado", "Data NFD", "Envio Araçariguama", "Conferência", "NFD Lançada", "Status Automático", "Observação", "Dias sem Atualiz.", "Alerta", "Região"];
+  const EXPORT_REGION_BY_UF=new Map(Object.entries({"AC": "Norte", "AM": "Norte", "AP": "Norte", "PA": "Norte", "RO": "Norte", "RR": "Norte", "TO": "Norte", "AL": "Nordeste", "BA": "Nordeste", "CE": "Nordeste", "MA": "Nordeste", "PB": "Nordeste", "PE": "Nordeste", "PI": "Nordeste", "RN": "Nordeste", "SE": "Nordeste", "DF": "Centro-Oeste", "GO": "Centro-Oeste", "MS": "Centro-Oeste", "MT": "Centro-Oeste", "ES": "Sudeste", "MG": "Sudeste", "RJ": "Sudeste", "SP": "Sudeste", "PR": "Sul", "RS": "Sul", "SC": "Sul"}));
+  const EXPORT_REGION_LABELS=new Set([...EXPORT_REGION_BY_UF.values()].map(exportNorm));
   function csv(){
    const rows=current==='pendencias'?filtered.filter(isPend):filtered;
-   const cols=Object.keys(data[0]||{}).filter(c=>!c.startsWith('__')&&(full||!protectedCols.includes(c))&&!EXPORT_HIDE.has(exportNorm(c)));
+   const cols=full?Object.keys(data[0]||{}).filter(c=>!c.startsWith('__')&&!EXPORT_HIDE.has(exportNorm(c))):CLIENT_EXPORT_COLS;
+   const value=(r,c)=>{
+    const key=exportNorm(c);
+    if(key==='REGIAO')return EXPORT_REGION_BY_UF.get(upper(r.UF))??'';
+    if(key==='DIAS SEM ATUALIZ'&&EXPORT_REGION_LABELS.has(exportNorm(r[c])))return '';
+    return r[c];
+   };
    const esc=v=>'"'+norm(v).replaceAll('"','""')+'"';
-   const txt='\ufeff'+cols.map(esc).join(';')+'\n'+rows.map(r=>cols.map(c=>esc(r[c])).join(';')).join('\n');
+   const txt='\ufeff'+cols.map(esc).join(';')+'\n'+rows.map(r=>cols.map(c=>esc(value(r,c))).join(';')).join('\n');
    const blob=new Blob([txt],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
    a.href=URL.createObjectURL(blob);
    a.download=`controle_reversa_${current==='pendencias'?'pendencias':(full?'completo':'cliente')}_${rows.length}.csv`;
